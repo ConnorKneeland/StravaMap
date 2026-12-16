@@ -3,8 +3,8 @@
 
 <head>
     <meta charset="utf-8">
-    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css" integrity="sha384-gNYNsUmuZqDYiT3gbirWTV5K7rt71RoveS/yXAaU09d4ZUmeDVTD3XoqB6uJAIFR" crossorigin="anonymous">
-    <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js" integrity="sha384-1qC0PnXk2fgMDybOtZF1ui4LM5Sxm7o0TbEkwfxTTVdlZvuNENNGCKUub7d644HP" crossorigin="anonymous"></script>
+    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css" integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="anonymous">
+    <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js" integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF" crossorigin="anonymous"></script>
     <!-- Favicon-->
     <link rel="icon" href="img/Strava_Favicon.png" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.3/dist/leaflet.css"
@@ -2145,7 +2145,7 @@
                             <div class="menu-toggle-subtitle">
                                 <span class="mode-status">
                                     <span id="map-style-icon" class="mode-icon" aria-hidden="true"></span>
-                                    <span id="map-style-label">Light</span>
+                                    <span id="map-style-label">Dark 3D</span>
                                 </span>
                             </div>
                         </div>
@@ -2320,7 +2320,7 @@
         const MAP_STYLE_SESSION_KEY = isIntervalsProvider
             ? providerStoragePrefix + '_map_style'
             : 'strava_map_style';
-        const DEFAULT_MAP_STYLE_ID = 'light';
+        const DEFAULT_MAP_STYLE_ID = 'dark';
         const MAP_STYLE_CONFIGS = {
             light: { id: 'light', label: 'Light', theme: 'light', renderer: 'maplibregl',
                 styleUrl: 'js/maps/light.json', supports3d: false, defaultPitch: 0, defaultBearing: 0 },
@@ -3095,7 +3095,7 @@
             state.mapStyleId = nextConfig.id;
             state.mapStyleConfig = nextConfig;
             syncMapStyleMenuUi();
-            persistMapStyle(nextConfig.id);
+            if (!options?.automaticFallback) persistMapStyle(nextConfig.id);
             if (options && options.skipMapUpdate) {
                 return;
             }
@@ -3213,6 +3213,25 @@
                 return Number(opts.padding[0] || 0);
             }
             return 30;
+        }
+
+        function createMapErrorTracker() {
+            // A missing tile should leave the rest of a usable map in place.
+            let tileFailures = 0;
+            return {
+                onData(event) {
+                    if (event.tile && event.sourceId === 'versatiles-shortbread' && event.tile.state === 'loaded') {
+                        tileFailures = 0;
+                    }
+                },
+                shouldFallback(event) {
+                    const error = event.error || event;
+                    if (event.tile || /\.mvt(?:$|[?\s])/i.test(error.url || error.message || '')) {
+                        return ++tileFailures >= 3;
+                    }
+                    return isFatalMapLibreStyleError(error);
+                }
+            };
         }
 
         function isFatalMapLibreStyleError(error) {
@@ -3342,13 +3361,16 @@
                     reject(new Error('Map style loading timed out.'));
                 }, 15000);
 
+                const errors = createMapErrorTracker();
+                glMap.on('sourcedata', errors.onData);
+
                 function fail(error) {
                     const actualError = error && error.error ? error.error : error;
-                    console.warn('MapLibre GL style failed to load', {
+                    console.warn('MapLibre GL resource failed during startup', {
                         style: config.id,
                         message: actualError && actualError.message ? actualError.message : String(actualError || '')
                     });
-                    if (!settled && isFatalMapLibreStyleError(actualError)) {
+                    if (!settled && errors.shouldFallback(error)) {
                         clearTimeout(loadTimeout);
                         settled = true;
                         glMap.remove();
@@ -3372,8 +3394,8 @@
                             style: config.id,
                             message: error && error.message ? error.message : String(error || '')
                         });
-                        if (isFatalMapLibreStyleError(error) && state.mapStyleId === config.id && !state.mapSwitching) {
-                            setMapStyle('standard', { force: true });
+                        if (errors.shouldFallback(event) && state.mapStyleId === config.id && !state.mapSwitching) {
+                            setMapStyle('standard', { force: true, automaticFallback: true });
                         }
                     });
                     resolve(createMapLibreFacade(glMap, config));
@@ -3398,11 +3420,10 @@
                 if (config.id === 'standard') {
                     throw error;
                 }
-                console.warn('Falling back to the default map style after MapLibre GL failed.', error);
+                console.warn('Using OpenStreetMap Standard because the vector map could not start.', error);
                 state.mapStyleId = 'standard';
                 state.mapStyleConfig = getMapStyleConfig('standard');
                 syncMapStyleMenuUi();
-                persistMapStyle('standard');
                 return initializeMapForStyle(state.mapStyleConfig, center, zoom);
             }
         }

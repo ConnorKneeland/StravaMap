@@ -62,6 +62,19 @@ test('user map has no Mapbox SDK, token, or selectable Mapbox imagery', () => {
     }
 });
 
+test('Dark 3D is the default unless the session has a valid map preference', () => {
+    const html = fs.readFileSync(path.join(__dirname, '../../strava_user.html'), 'utf8');
+    const config = html.slice(html.indexOf('const DEFAULT_MAP_STYLE_ID'), html.indexOf('const SPEED_SMOOTHING_RADIUS'));
+    const reader = html.slice(html.indexOf('function readSessionMapStyleId('), html.indexOf('function syncMapStyleMenuUi('));
+    const choose = getItem => vm.runInNewContext(config + reader + 'readSessionMapStyleId()', {
+        MAP_STYLE_SESSION_KEY: 'test', window: { sessionStorage: { getItem } }
+    });
+    assert.equal(choose(() => null), 'dark');
+    assert.equal(choose(() => 'unknown'), 'dark');
+    assert.equal(choose(() => { throw new Error('Storage blocked'); }), 'dark');
+    for (const id of ['light', 'dark', 'standard']) assert.equal(choose(() => id), id);
+});
+
 test('both vector themes fall back to standard OSM when WebGL fails', async () => {
     const html = fs.readFileSync(path.join(__dirname, '../../strava_user.html'), 'utf8');
     const start = html.indexOf('        async function initializeActiveMap(');
@@ -72,7 +85,7 @@ test('both vector themes fall back to standard OSM when WebGL fails', async () =
         const context = {
             state, console: { warn() {} },
             getMapStyleConfig: id => ({ id }),
-            syncMapStyleMenuUi() {}, persistMapStyle() {},
+            syncMapStyleMenuUi() {}, persistMapStyle() { assert.fail('Automatic fallback overwrote user preference'); },
             async initializeMapForStyle(config) {
                 calls.push(config.id);
                 if (config.id !== 'standard') throw new Error('WebGL unavailable');
@@ -93,11 +106,33 @@ test('local styles use OSM resources and dark buildings have documented approxim
         const raw = fs.readFileSync(path.join(__dirname, '../../js/maps/' + theme + '.json'), 'utf8');
         const style = JSON.parse(raw);
         assert.ok(!/mapbox:|api\.mapbox|access_token/.test(raw));
+        assert.equal(style.glyphs, undefined, 'Map labels must work without cross-origin glyph requests');
+        const labels = style.layers.filter(layer => layer.layout?.['text-field']);
+        assert.ok(labels.length > 0);
+        for (const label of labels) {
+            assert.ok(label.layout['text-font'].includes('sans-serif'));
+        }
         assert.equal(style.sprite, undefined, 'Unused sprite requests can fail map startup');
         assert.ok(style.sources['versatiles-shortbread'].tiles[0].startsWith('https://vector.openstreetmap.org/'));
         assert.ok(style.sources['versatiles-shortbread'].attribution.includes('OpenStreetMap'));
         assert.equal(style.layers.some(l => l.type === 'fill-extrusion'), theme === 'dark');
     }
+});
+
+test('isolated tile errors keep the selected theme while sustained outages trigger fallback', () => {
+    const html = fs.readFileSync(path.join(__dirname, '../../strava_user.html'), 'utf8');
+    const start = html.indexOf('        function createMapErrorTracker(');
+    const end = html.indexOf('        function createMapLibreFacade(', start);
+    const tracker = vm.runInNewContext(html.slice(start, end) + 'createMapErrorTracker()');
+    const tileError = { tile: {}, error: new Error('Failed to fetch') };
+    assert.equal(tracker.shouldFallback(tileError), false);
+    assert.equal(tracker.shouldFallback({ error: { status: 404, url: 'https://example.org/0/0/0.mvt' } }), false);
+    tracker.onData({ sourceId: 'versatiles-shortbread', tile: { state: 'loaded' } });
+    assert.equal(tracker.shouldFallback(tileError), false);
+    tracker.onData({ sourceId: 'activity', tile: { state: 'loaded' } });
+    assert.equal(tracker.shouldFallback(tileError), false);
+    assert.equal(tracker.shouldFallback(tileError), true);
+    assert.equal(tracker.shouldFallback({ error: new Error('404 style missing') }), true);
 });
 
 test('opening animations are bounded on desktop and mobile while replay keeps its timing', () => {
