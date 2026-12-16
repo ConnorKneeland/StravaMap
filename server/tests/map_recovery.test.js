@@ -5,98 +5,108 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { EventEmitter } = require('node:events');
 
-function browserHarness() {
-    const timers = new Map();
-    const layers = [];
+function harness() {
+    const layers = new Set();
     const map = new EventEmitter();
     map.setView = () => map;
-    map.hasLayer = (layer) => layers.includes(layer);
-    map.removeLayer = (layer) => layers.splice(layers.indexOf(layer), 1);
-    map.fire = (...args) => map.emit(...args);
+    map.hasLayer = layer => layers.has(layer);
+    map.removeLayer = layer => layers.delete(layer);
     const window = {
         innerWidth: 1200,
         StravaActivityTypes: require('../../js/strava_activity_types'),
-        STRAVA_CONFIG: { mapboxAccessToken: 'pk.test-public-token' },
         addEventListener() {}, removeEventListener() {},
-        setTimeout(fn) { const id = Symbol(); timers.set(id, fn); return id; },
-        clearTimeout(id) { timers.delete(id); },
         L: {
             map: () => map,
             tileLayer(url, options) {
                 const layer = new EventEmitter();
-                Object.assign(layer, { url, options, addTo() { layers.push(layer); return layer; } });
+                Object.assign(layer, { url, options, addTo() { layers.add(layer); return layer; } });
                 return layer;
             }
         }
     };
-    const context = vm.createContext({ window, console: { warn() {} } });
-    for (const file of ['strava_shared.js', 'strava_animated.js']) {
-        vm.runInContext(fs.readFileSync(path.join(__dirname, '../../js', file), 'utf8'), context);
-    }
-    return { window, map, layers, timers, app: window.StravaApp };
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../js/strava_shared.js'), 'utf8'), { window, console });
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../js/strava_animated.js'), 'utf8'), { window, console });
+    return { window, app: window.StravaApp, map, layers };
 }
 
-test('rejected map tiles switch to correctly sized OSM tiles without disturbing routes', () => {
-    const { app, map, layers, timers } = browserHarness();
+test('map loads OpenStreetMap directly without credentials or Mapbox requests', () => {
+    const { app, map } = harness();
     app.initMap('map', [40, -90], 8);
-    const primary = map._stravaBaseTileLayer;
+    const layer = map._stravaBaseTileLayer;
+    assert.equal(layer.url, 'https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+    assert.equal(layer.options.tileSize, 256);
+    assert.equal(layer.options.zoomOffset, 0);
+    assert.equal(layer.options.maxNativeZoom, 19);
+    assert.equal(layer.options.accessToken, undefined);
+    assert.ok(layer.options.attribution.includes('openstreetmap.org/copyright'));
+});
+
+test('old theme or custom Mapbox options still select OSM and preserve route layers', () => {
+    const { app, map, layers } = harness();
+    app.initMap('map', [40, -90], 8, { tileUrl: 'https://api.mapbox.com/old', accessToken: 'expired' });
     const route = { route: true };
-    layers.push(route);
-    for (let i = 0; i < 3; i++) primary.emit('tileerror');
-    assert.equal(map._stravaBaseProvider, 'openstreetmap');
-    assert.match(map._stravaBaseTileLayer.url, /tile\.openstreetmap\.org/);
-    assert.equal(map._stravaBaseTileLayer.options.tileSize, 256);
-    assert.equal(map._stravaBaseTileLayer.options.zoomOffset, 0);
-    assert.equal(map._stravaBaseTileLayer.options.maxNativeZoom, 19);
-    assert.ok(layers.includes(route));
-    assert.equal(layers.includes(primary), false);
-    assert.equal(timers.size, 0);
-    primary.emit('tileerror');
-    assert.equal(layers.length, 2);
-});
-
-test('stalled imagery falls back, but loaded imagery cancels the deadline', () => {
-    const stalled = browserHarness();
-    stalled.app.initMap('map', [40, -90], 8);
-    [...stalled.timers.values()][0]();
-    assert.equal(stalled.map._stravaBaseProvider, 'openstreetmap');
-    const loaded = browserHarness();
-    loaded.app.initMap('map', [40, -90], 8);
-    loaded.map._stravaBaseTileLayer.emit('tileload');
-    assert.equal(loaded.timers.size, 0);
-    assert.equal(loaded.map._stravaBaseProvider, 'mapbox');
-});
-
-test('theme changes and map removal cancel stale tile callbacks', () => {
-    const { app, map, timers } = browserHarness();
-    app.initMap('map', [40, -90], 8);
-    const oldLayer = map._stravaBaseTileLayer;
-    const oldTimer = [...timers.values()][0];
+    layers.add(route);
     app.setMapTheme(map, 'dark');
-    const newLayer = map._stravaBaseTileLayer;
-    oldTimer();
-    for (let i = 0; i < 3; i++) oldLayer.emit('tileerror');
-    assert.equal(map._stravaBaseTileLayer, newLayer);
-    assert.match(newLayer.url, /access_token=pk.test-public-token/);
-    map.emit('unload');
-    assert.equal(timers.size, 0);
+    assert.ok(map._stravaBaseTileLayer.url.startsWith('https://tile.openstreetmap.org/'));
+    assert.ok(layers.has(route));
+    assert.equal(layers.size, 2);
+});
+
+test('user map has no Mapbox SDK, token, or selectable Mapbox imagery', () => {
+    const html = fs.readFileSync(path.join(__dirname, '../../strava_user.html'), 'utf8');
+    assert.ok(!html.includes('https://api.mapbox.com'));
+    assert.ok(!html.includes('pk.eyJ'));
+    assert.match(html, /const MAP_STYLE_ORDER = \['light', 'dark', 'standard'\]/);
+    for (const match of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)) {
+        new vm.Script(match[1]);
+    }
+});
+
+test('both vector themes fall back to standard OSM when WebGL fails', async () => {
+    const html = fs.readFileSync(path.join(__dirname, '../../strava_user.html'), 'utf8');
+    const start = html.indexOf('        async function initializeActiveMap(');
+    const end = html.indexOf('        function destroyActiveMap(', start);
+    for (const id of ['light', 'dark']) {
+        const calls = [];
+        const state = { mapStyleId: id };
+        const context = {
+            state, console: { warn() {} },
+            getMapStyleConfig: id => ({ id }),
+            syncMapStyleMenuUi() {}, persistMapStyle() {},
+            async initializeMapForStyle(config) {
+                calls.push(config.id);
+                if (config.id !== 'standard') throw new Error('WebGL unavailable');
+                return { fallback: true };
+            }
+        };
+        vm.createContext(context);
+        vm.runInContext(html.slice(start, end), context);
+        const map = await context.initializeActiveMap([40, -90], 8);
+        assert.equal(map.fallback, true);
+        assert.equal(state.mapStyleId, 'standard');
+        assert.deepEqual(calls, [id, 'standard']);
+    }
+});
+
+test('local styles use OSM resources and dark buildings have documented approximate heights', () => {
+    for (const theme of ['light', 'dark']) {
+        const raw = fs.readFileSync(path.join(__dirname, '../../js/maps/' + theme + '.json'), 'utf8');
+        const style = JSON.parse(raw);
+        assert.ok(!/mapbox:|api\.mapbox|access_token/.test(raw));
+        assert.equal(style.sprite, undefined, 'Unused sprite requests can fail map startup');
+        assert.ok(style.sources['versatiles-shortbread'].tiles[0].startsWith('https://vector.openstreetmap.org/'));
+        assert.ok(style.sources['versatiles-shortbread'].attribution.includes('OpenStreetMap'));
+        assert.equal(style.layers.some(l => l.type === 'fill-extrusion'), theme === 'dark');
+    }
 });
 
 test('opening animations are bounded on desktop and mobile while replay keeps its timing', () => {
-    const { window } = browserHarness();
+    const { window } = harness();
     const activity = { moving_time: 7200 };
     assert.ok(window.StravaAnimated.getDurationMs(activity) >= 10000);
     assert.ok(window.StravaAnimated.getIntroDurationMs(activity) <= 6000);
     window.innerWidth = 400;
     assert.ok(window.StravaAnimated.getIntroDurationMs(activity) <= 6000);
-});
-
-test('inline map scripts parse and the map token accessor is exported', () => {
-    const html = fs.readFileSync(path.join(__dirname, '../../strava_user.html'), 'utf8');
-    for (const match of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)) {
-        new vm.Script(match[1]);
-    }
-    assert.equal(browserHarness().app.getMapAccessToken('light'), 'pk.test-public-token');
 });
 
 test('an opening route without a telemetry preview draws without a full stream request', async () => {

@@ -1,1 +1,7 @@
 /icu_map.html  /strava_user.html  200
+/server/* /404.html 404!
+/node_modules/* /404.html 404!
+/docs/* /404.html 404!
+/data/Intervals.txt /404.html 404!
+/package.json /404.html 404!
+/package-lock.json /404.html 404!

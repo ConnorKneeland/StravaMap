@@ -1,6 +1,7 @@
 const path = require('path');
 const express = require('express');
 const cors = require('cors');
+const { getAllowedReturnOrigins } = require('./services/oauth');
 const dotenv = require('dotenv');
 const { connectDb, isMongoConnected, memoryStore } = require('./db');
 const authRoutes = require('./routes/auth');
@@ -30,7 +31,17 @@ async function createApp() {
     }
 
     const app = express();
-    app.use(cors());
+    app.disable('x-powered-by');
+    app.use((req, res, next) => {
+        res.set('X-Content-Type-Options', 'nosniff');
+        res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+        res.set('Content-Security-Policy', "base-uri 'self'; object-src 'self'; frame-ancestors 'self'");
+        next();
+    });
+    app.use('/api', cors({ origin: [...getAllowedReturnOrigins()] }), (req, res, next) => {
+        res.set('Cache-Control', 'no-store');
+        next();
+    });
     app.use(express.json());
     app.get('/api/health', (req, res) => {
         res.json({
@@ -51,7 +62,12 @@ async function createApp() {
     app.get('/icu_map.html', (req, res) => {
         res.sendFile(path.resolve(__dirname, '..', 'strava_user.html'));
     });
-    app.use(express.static(path.resolve(__dirname, '..')));
+    const root = path.resolve(__dirname, '..');
+    for (const folder of ['css', 'fonts', 'img', 'js']) {
+        app.use('/' + folder, express.static(path.join(root, folder)));
+    }
+    app.get('/', (req, res) => res.sendFile('index.html', { root }));
+    app.get(/^\/[\w-]+\.html$|^\/(?:books\.js|Connor-Kneeland-Resume\.pdf|data\/Bridal_Guide\.pdf)$/, express.static(root));
 
     return app;
 }

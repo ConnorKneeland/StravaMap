@@ -23,26 +23,9 @@ Two full-viewport, animation-free pages render one indexed workout route and a t
 
 `index` is optional and zero-based: `0` selects the newest workout, `1` the second newest, and so on. The selected activity must contain route data. A parser-blocking backend payload selects and supplies that one activity before the page can finish opening. Nothing is rendered while the polyline is created, the map is fitted without animation, and the initial map tiles load (or their bounded wait elapses), so screenshot widgets receive the finished map as the first visible frame.
 
-## Legacy Strava modes
+## Full stack setup
 
-### Mode 1: Frontend only (legacy fallback)
-
-1. Keep the site as static files.
-2. Make sure these files are deployed together:
-   - `strava_user.html`
-   - `strava_compare.html`
-   - `strava_competitions.html`
-   - `js/strava_shared.js`
-   - `js/strava_animated.js`
-3. Open a user page directly in the browser, for example:
-   - `strava_user.html?user=connor`
-   - `strava_user.html?user=tim`
-   - `strava_user.html?user=quinn`
-4. No backend or MongoDB is required in this mode. The browser refreshes a Strava access token and queries the Strava API directly.
-
-### Mode 2: Full stack (production path)
-
-1. Run `npm install`
+1. Run `npm ci`
 2. Copy `.env.example` to `.env`
 3. Configure the variables in `.env.example`
 4. Set `MONGODB_URI` for persistent OAuth, sync progress, and webhook retry data
@@ -76,15 +59,16 @@ If `MONGODB_URI` and legacy `MONGO_URI` are blank, the backend still runs for lo
 - `package.json`
 - `.env.example`
 
-### Existing files left in place
+### Map deployment
 
-- legacy per-user pages such as `strava_connor.html`, `strava_tim.html`, and the older `js/strava_api*.js` files are still in the repo as references and fallbacks
+Use Node.js 20.19 or newer and run `npm ci` before starting the server. Legacy user links redirect to the shared map. The old scripts containing browser credentials have been retired. Revoke exposed grants and rotate affected client secrets before relying on new credentials. Keep credentials on the server.
+
+Set FRONTEND_BASE_URL or ALLOWED_FRONTEND_ORIGINS to include any additional trusted frontend origins, separated by commas. See [map startup and imagery](docs/activity-map-recovery.md).
 
 ## How Sync Works
 
 - Sync is triggered by page load.
 - There are no cron jobs.
-- Frontend-only mode refreshes a token in the browser and fetches Strava activities directly.
 - Backend mode calls `POST /api/sync/:slug` first, then reads normalized data from the API.
 
 ## API Endpoints
@@ -147,38 +131,7 @@ passed.
 
 ## Add a New User
 
-### Frontend-only config
-
-Add a new entry to `StravaApp.USER_CONFIGS` in `js/strava_shared.js` with:
-
-- `slug`
-- `displayName`
-- `title`
-- `clientId`
-- `clientSecret`
-- `refreshToken`
-- `lat`
-- `lng`
-- `pages`
-- `color`
-
-### Backend API example
-
-```bash
-curl -X POST http://localhost:3000/api/users \
-  -H "Content-Type: application/json" \
-  -d '{
-    "display_name": "Casey",
-    "slug": "casey",
-    "client_id": 123456,
-    "client_secret": "replace-me",
-    "refresh_token": "replace-me",
-    "color": "#17becf",
-    "default_lat": 43.1,
-    "default_lng": -89.4,
-    "num_pages": 10
-  }'
-```
+Use `new_user.html` for Strava or `intervals_new_user.html` for Intervals.icu. Keep secrets and refresh tokens out of frontend configuration.
 
 ## MongoDB Atlas Free Tier
 
