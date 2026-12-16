@@ -1,6 +1,6 @@
 # Activity Map styles
 
-The user map now offers Light, Dark 3D, and OpenStreetMap Standard. Light and Dark 3D use MapLibre GL JS 5.24.2 and locally stored styles with OpenStreetMap Shortbread vector tiles. No Mapbox token or account is required. The light style is a recreation, not a recovered copy of the unavailable custom Mapbox style.
+Strava and Intervals.icu maps open in Dark 3D unless the current tab has a saved choice of Light, Dark 3D, or OpenStreetMap Standard. Light and Dark 3D use MapLibre GL JS 5.24.2 and locally stored styles with OpenStreetMap Shortbread vector tiles. No Mapbox token or account is required. The light style is a recreation, not a recovered copy of the unavailable custom Mapbox style.
 
 The styles in js/maps derive from the CC0 Neutrino style at https://vector.openstreetmap.org/styles/shortbread/neutrino.json. License: https://creativecommons.org/publicdomain/zero/1.0/. Dark uses a navy/cyan palette inspired by the saved previous style, a pitched camera, and stylized 9m building extrusions at close zoom. Shortbread v1 supplies building footprints but no measured heights, so these are approximate rather than real building heights.
 

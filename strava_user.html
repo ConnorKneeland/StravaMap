@@ -2145,7 +2145,7 @@
                             <div class="menu-toggle-subtitle">
                                 <span class="mode-status">
                                     <span id="map-style-icon" class="mode-icon" aria-hidden="true"></span>
-                                    <span id="map-style-label">Light</span>
+                                    <span id="map-style-label">Dark 3D</span>
                                 </span>
                             </div>
                         </div>
@@ -2320,7 +2320,7 @@
         const MAP_STYLE_SESSION_KEY = isIntervalsProvider
             ? providerStoragePrefix + '_map_style'
             : 'strava_map_style';
-        const DEFAULT_MAP_STYLE_ID = 'light';
+        const DEFAULT_MAP_STYLE_ID = 'dark';
         const MAP_STYLE_CONFIGS = {
             light: { id: 'light', label: 'Light', theme: 'light', renderer: 'maplibregl',
                 styleUrl: 'js/maps/light.json', supports3d: false, defaultPitch: 0, defaultBearing: 0 },

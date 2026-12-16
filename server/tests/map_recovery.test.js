@@ -62,6 +62,19 @@ test('user map has no Mapbox SDK, token, or selectable Mapbox imagery', () => {
     }
 });
 
+test('Dark 3D is the default unless the session has a valid map preference', () => {
+    const html = fs.readFileSync(path.join(__dirname, '../../strava_user.html'), 'utf8');
+    const config = html.slice(html.indexOf('const DEFAULT_MAP_STYLE_ID'), html.indexOf('const SPEED_SMOOTHING_RADIUS'));
+    const reader = html.slice(html.indexOf('function readSessionMapStyleId('), html.indexOf('function syncMapStyleMenuUi('));
+    const choose = getItem => vm.runInNewContext(config + reader + 'readSessionMapStyleId()', {
+        MAP_STYLE_SESSION_KEY: 'test', window: { sessionStorage: { getItem } }
+    });
+    assert.equal(choose(() => null), 'dark');
+    assert.equal(choose(() => 'unknown'), 'dark');
+    assert.equal(choose(() => { throw new Error('Storage blocked'); }), 'dark');
+    for (const id of ['light', 'dark', 'standard']) assert.equal(choose(() => id), id);
+});
+
 test('both vector themes fall back to standard OSM when WebGL fails', async () => {
     const html = fs.readFileSync(path.join(__dirname, '../../strava_user.html'), 'utf8');
     const start = html.indexOf('        async function initializeActiveMap(');
