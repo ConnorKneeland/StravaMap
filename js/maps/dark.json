@@ -11103,6 +11103,9 @@
         ],
         "fill-extrusion-base": 0,
         "fill-extrusion-opacity": 0.85
+      },
+      "layout": {
+        "visibility": "none"
       }
     },
     {

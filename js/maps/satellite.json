@@ -1,0 +1,49 @@
+{
+  "version": 8,
+  "sources": {
+    "imagery": {
+      "type": "raster",
+      "tiles": [
+        "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg"
+      ],
+      "tileSize": 256,
+      "maxzoom": 14,
+      "attribution": "<a href=\"https://cloudless.eox.at\">EOxCloudless</a> by <a href=\"https://eox.at\">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2025) · <a href=\"https://creativecommons.org/licenses/by-nc-sa/4.0/\">CC BY-NC-SA</a>"
+    },
+    "ortho": {
+      "type": "raster",
+      "tiles": [
+        "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}"
+      ],
+      "tileSize": 256,
+      "bounds": [
+        -125,
+        24,
+        -66,
+        49.5
+      ],
+      "minzoom": 14,
+      "maxzoom": 16,
+      "attribution": "<a href=\"https://www.usgs.gov/programs/national-geospatial-program/national-map\">USDA, USGS The National Map</a>"
+    }
+  },
+  "layers": [
+    {
+      "id": "imagery",
+      "type": "raster",
+      "source": "imagery",
+      "paint": {
+        "raster-fade-duration": 0
+      }
+    },
+    {
+      "id": "ortho",
+      "type": "raster",
+      "source": "ortho",
+      "minzoom": 13,
+      "paint": {
+        "raster-fade-duration": 150
+      }
+    }
+  ]
+}

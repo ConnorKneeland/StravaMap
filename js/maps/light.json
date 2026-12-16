@@ -4,7 +4,7 @@
   "metadata": {
     "license": "https://creativecommons.org/publicdomain/zero/1.0/",
     "activity-map:source": "https://vector.openstreetmap.org/styles/shortbread/neutrino.json",
-    "activity-map:building-heights": "Flat"
+    "activity-map:building-heights": "Stylized 9m buildings; source has no measured heights."
   },
   "sources": {
     "versatiles-shortbread": {
@@ -11078,6 +11078,34 @@
       "layout": {
         "line-cap": "round",
         "line-join": "round"
+      }
+    },
+    {
+      "id": "buildings-3d",
+      "type": "fill-extrusion",
+      "source": "versatiles-shortbread",
+      "source-layer": "buildings",
+      "minzoom": 14,
+      "paint": {
+        "fill-extrusion-color": "#c3cbd3",
+        "fill-extrusion-height": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          14,
+          0,
+          16,
+          9
+        ],
+        "fill-extrusion-base": 0,
+        "fill-extrusion-opacity": 0.85
+      },
+      "layout": {
+        "visibility": "none"
       }
     },
     {

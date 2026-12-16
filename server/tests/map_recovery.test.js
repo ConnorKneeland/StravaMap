@@ -56,14 +56,15 @@ test('user map has no Mapbox SDK, token, or selectable Mapbox imagery', () => {
     const html = fs.readFileSync(path.join(__dirname, '../../strava_user.html'), 'utf8');
     assert.ok(!html.includes('https://api.mapbox.com'));
     assert.ok(!html.includes('pk.eyJ'));
-    assert.match(html, /const MAP_STYLE_ORDER = \['light', 'dark', 'standard'\]/);
+    assert.match(html, /const MAP_STYLE_ORDER = \['dark', 'light', 'topo', 'satellite', 'standard'\]/);
     for (const match of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)) {
         new vm.Script(match[1]);
     }
 });
 
-test('Dark 3D is the default unless the session has a valid map preference', () => {
+test('Dark in 2D is the default unless the session has a valid map preference', () => {
     const html = fs.readFileSync(path.join(__dirname, '../../strava_user.html'), 'utf8');
+    assert.match(html, /view3d: false/);
     const config = html.slice(html.indexOf('const DEFAULT_MAP_STYLE_ID'), html.indexOf('const SPEED_SMOOTHING_RADIUS'));
     const reader = html.slice(html.indexOf('function readSessionMapStyleId('), html.indexOf('function syncMapStyleMenuUi('));
     const choose = getItem => vm.runInNewContext(config + reader + 'readSessionMapStyleId()', {
@@ -72,7 +73,7 @@ test('Dark 3D is the default unless the session has a valid map preference', () 
     assert.equal(choose(() => null), 'dark');
     assert.equal(choose(() => 'unknown'), 'dark');
     assert.equal(choose(() => { throw new Error('Storage blocked'); }), 'dark');
-    for (const id of ['light', 'dark', 'standard']) assert.equal(choose(() => id), id);
+    for (const id of ['dark', 'light', 'topo', 'satellite', 'standard']) assert.equal(choose(() => id), id);
 });
 
 test('both vector themes fall back to standard OSM when WebGL fails', async () => {
@@ -101,7 +102,7 @@ test('both vector themes fall back to standard OSM when WebGL fails', async () =
     }
 });
 
-test('local styles use OSM resources and dark buildings have documented approximate heights', () => {
+test('both street styles use local fonts and start with buildings flat', () => {
     for (const theme of ['light', 'dark']) {
         const raw = fs.readFileSync(path.join(__dirname, '../../js/maps/' + theme + '.json'), 'utf8');
         const style = JSON.parse(raw);
@@ -115,7 +116,7 @@ test('local styles use OSM resources and dark buildings have documented approxim
         assert.equal(style.sprite, undefined, 'Unused sprite requests can fail map startup');
         assert.ok(style.sources['versatiles-shortbread'].tiles[0].startsWith('https://vector.openstreetmap.org/'));
         assert.ok(style.sources['versatiles-shortbread'].attribution.includes('OpenStreetMap'));
-        assert.equal(style.layers.some(l => l.type === 'fill-extrusion'), theme === 'dark');
+        assert.equal(style.layers.find(l => l.type === 'fill-extrusion').layout.visibility, 'none');
     }
 });
 
@@ -164,4 +165,43 @@ test('an opening route without a telemetry preview draws without a full stream r
     }, { performanceMode: 'intro' });
     assert.equal(result, route);
     assert.equal(plainAnimations, 1);
+});
+
+test('2D is independent of style and elevation downloads only start on request', () => {
+    const html = fs.readFileSync(path.join(__dirname, '../../strava_user.html'), 'utf8');
+    const start = html.indexOf('        function applyMapDimension(');
+    const end = html.indexOf("        map3dToggle.addEventListener(", start);
+    const apply = vm.runInNewContext(html.slice(start, end) + 'applyMapDimension');
+    const sources = new Map();
+    const map = {
+        stop() {}, getCenter: () => [1, 2],
+        setMaxPitch(value) { this.max = value; },
+        addSource: (id, source) => sources.set(id, source),
+        getSource: id => sources.get(id),
+        removeSource: id => sources.delete(id),
+        setTerrain(value) { this.terrain = value; },
+        getTerrain() { return this.terrain; },
+        getLayer: () => true,
+        setLayoutProperty(id, key, value) { this.visibility = value; },
+        jumpTo(opts) { this.pitch = opts.pitch; }
+    };
+    for (const enabled of [false, true, false]) {
+        apply(map, enabled);
+        assert.equal(sources.has('elevation'), enabled);
+        assert.equal(map.pitch > 0, enabled);
+        assert.equal(map.max > 0, enabled);
+        assert.equal(map.visibility, enabled ? 'visible' : 'none');
+        assert.equal(Boolean(map.terrain), enabled);
+    }
+});
+
+test('topographic and satellite styles have attributed HTTPS tiles without forced terrain', () => {
+    for (const name of ['topo', 'satellite']) {
+        const style = require('../../js/maps/' + name + '.json');
+        assert.equal(style.terrain, undefined);
+        for (const source of Object.values(style.sources)) {
+            assert.ok(source.tiles.every(url => url.startsWith('https://')));
+            assert.ok(source.attribution);
+        }
+    }
 });

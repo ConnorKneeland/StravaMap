@@ -1,0 +1,24 @@
+{
+  "version": 8,
+  "sources": {
+    "imagery": {
+      "type": "raster",
+      "tiles": [
+        "https://a.tile.opentopomap.org/{z}/{x}/{y}.png"
+      ],
+      "tileSize": 256,
+      "maxzoom": 17,
+      "attribution": "Map data © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors, SRTM · Map style © <a href=\"https://opentopomap.org\">OpenTopoMap</a> (<a href=\"https://creativecommons.org/licenses/by-sa/3.0/\">CC BY-SA</a>)"
+    }
+  },
+  "layers": [
+    {
+      "id": "imagery",
+      "type": "raster",
+      "source": "imagery",
+      "paint": {
+        "raster-fade-duration": 0
+      }
+    }
+  ]
+}
