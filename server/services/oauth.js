@@ -240,6 +240,7 @@ async function bindOAuthTokensToSlug(userStore, slugValue, tokenData) {
 }
 
 module.exports = {
+    getAllowedReturnOrigins,
     OAuthFlowError,
     createOAuthState,
     claimOAuthState,

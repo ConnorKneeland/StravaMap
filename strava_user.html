@@ -3,11 +3,12 @@
 
 <head>
     <meta charset="utf-8">
+    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css" integrity="sha384-gNYNsUmuZqDYiT3gbirWTV5K7rt71RoveS/yXAaU09d4ZUmeDVTD3XoqB6uJAIFR" crossorigin="anonymous">
+    <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js" integrity="sha384-1qC0PnXk2fgMDybOtZF1ui4LM5Sxm7o0TbEkwfxTTVdlZvuNENNGCKUub7d644HP" crossorigin="anonymous"></script>
     <!-- Favicon-->
     <link rel="icon" href="img/Strava_Favicon.png" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.3/dist/leaflet.css"
         integrity="sha256-kLaT2GOSpHechhsozzB+flnD+zUyjE2LlfWPgU04xyI=" crossorigin="" />
-    <link href="https://api.mapbox.com/mapbox-gl-js/v3.10.0/mapbox-gl.css" rel="stylesheet" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -310,6 +311,7 @@
             text-decoration:none;
             cursor:pointer;
         }
+        .menu-link[hidden]{ display: none; }
         .menu-link:hover{
             border-color:var(--border-strong);
             background:var(--panel-strong);
@@ -369,7 +371,8 @@
             fill:currentColor;
         }
         .map-style-row{
-            align-items:flex-start;
+            flex-direction:column;
+            align-items:stretch;
         }
         .map-style-options{
             display:grid;
@@ -1628,13 +1631,13 @@
             color:#fff;
             line-height:1.2;
         }
-        .mapboxgl-map{
+        .maplibregl-map{
             font-family:var(--font-body);
         }
-        .mapboxgl-popup.strava-mapbox-tooltip{
+        .maplibregl-popup.strava-maplibre-tooltip{
             z-index:1350;
         }
-        .mapboxgl-popup.strava-mapbox-tooltip .mapboxgl-popup-content{
+        .maplibregl-popup.strava-maplibre-tooltip .maplibregl-popup-content{
             background:rgba(11,16,24,0.98);
             border:1px solid var(--border);
             border-radius:14px;
@@ -1643,26 +1646,26 @@
             padding:10px 12px;
             font-family:var(--font-body);
         }
-        .mapboxgl-popup.strava-mapbox-tooltip .mapboxgl-popup-tip{
+        .maplibregl-popup.strava-maplibre-tooltip .maplibregl-popup-tip{
             border-top-color:rgba(11,16,24,0.98);
             border-bottom-color:rgba(11,16,24,0.98);
         }
-        .mapboxgl-popup.strava-mapbox-tooltip h2,
-        .mapboxgl-popup.strava-mapbox-tooltip h3{
+        .maplibregl-popup.strava-maplibre-tooltip h2,
+        .maplibregl-popup.strava-maplibre-tooltip h3{
             margin:0;
             font-weight:400;
             color:var(--text);
             font-size:15px;
             line-height:1.35;
         }
-        .mapboxgl-popup.strava-mapbox-tooltip b{
+        .maplibregl-popup.strava-maplibre-tooltip b{
             color:#fff;
         }
-        .mapboxgl-popup.strava-mapbox-tooltip .strava-tooltip-card{
+        .maplibregl-popup.strava-maplibre-tooltip .strava-tooltip-card{
             display:grid;
             gap:6px;
         }
-        .mapboxgl-popup.strava-mapbox-tooltip .strava-tooltip-title{
+        .maplibregl-popup.strava-maplibre-tooltip .strava-tooltip-title{
             font-size:18px;
             font-weight:800;
             color:#fff;
@@ -2244,7 +2247,6 @@
 
     <script src="https://unpkg.com/leaflet@1.9.3/dist/leaflet.js"
         integrity="sha256-WBkoXOwTeyKclOHuWtc+i2uENFpDZ9YPdf5Hf+D7ewM=" crossorigin=""></script>
-    <script src="https://api.mapbox.com/mapbox-gl-js/v3.10.0/mapbox-gl.js"></script>
     <script src="https://cdn.plot.ly/plotly-2.17.1.min.js"></script>
     <script>
         (function () {
@@ -2318,54 +2320,16 @@
         const MAP_STYLE_SESSION_KEY = isIntervalsProvider
             ? providerStoragePrefix + '_map_style'
             : 'strava_map_style';
-        const MAPBOX_ACCESS_TOKEN = StravaApp.getMapAccessToken('light');
         const DEFAULT_MAP_STYLE_ID = 'light';
         const MAP_STYLE_CONFIGS = {
-            light: {
-                id: 'light',
-                label: 'Light',
-                theme: 'light',
-                renderer: 'leaflet',
-                supports3d: false,
-                defaultPitch: 0,
-                defaultBearing: 0
-            },
-            satellite: {
-                id: 'satellite',
-                label: 'Satellite',
-                theme: 'light',
-                renderer: 'leaflet',
-                styleUrl: 'mapbox://styles/ckneeland/cmp5jc7gz002k01s88cvd0ddj',
-                tileUrl: 'https://api.mapbox.com/v4/mapbox.satellite/{z}/{x}/{y}@2x.jpg?access_token={accessToken}',
-                accessToken: MAPBOX_ACCESS_TOKEN,
-                supports3d: false,
-                defaultPitch: 0,
-                defaultBearing: 0
-            },
-            dark: {
-                id: 'dark',
-                label: 'Dark 3D',
-                theme: 'dark',
-                renderer: 'mapboxgl',
-                styleUrl: 'js/mapbox/darkmode_style.json',
-                accessToken: MAPBOX_ACCESS_TOKEN,
-                supports3d: true,
-                defaultPitch: 60,
-                defaultBearing: -20
-            },
-            darkFlat: {
-                id: 'darkFlat',
-                label: 'Dark Flat',
-                theme: 'dark',
-                renderer: 'mapboxgl',
-                styleUrl: 'mapbox://styles/mapbox/dark-v11',
-                accessToken: MAPBOX_ACCESS_TOKEN,
-                supports3d: false,
-                defaultPitch: 0,
-                defaultBearing: 0
-            }
+            light: { id: 'light', label: 'Light', theme: 'light', renderer: 'maplibregl',
+                styleUrl: 'js/maps/light.json', supports3d: false, defaultPitch: 0, defaultBearing: 0 },
+            dark: { id: 'dark', label: 'Dark 3D', theme: 'dark', renderer: 'maplibregl',
+                styleUrl: 'js/maps/dark.json', supports3d: true, defaultPitch: 55, defaultBearing: -15 },
+            standard: { id: 'standard', label: 'OpenStreetMap Standard', theme: 'light', renderer: 'leaflet',
+                supports3d: false, defaultPitch: 0, defaultBearing: 0 }
         };
-        const MAP_STYLE_ORDER = ['light', 'satellite'];
+        const MAP_STYLE_ORDER = ['light', 'dark', 'standard'];
         const SPEED_SMOOTHING_RADIUS = 3;
         const SPEED_SEGMENT_SUBDIVISIONS = 3;
         const CLOSE_ZOOM_LINE_WEIGHT_BOOST = {
@@ -3140,15 +3104,15 @@
             }
         }
 
-        function isMapboxMap(map) {
-            return Boolean(map && map._isMapboxGlFacade);
+        function isMapLibreMap(map) {
+            return Boolean(map && map._isMapLibreGlFacade);
         }
 
-        function isMapboxRouteLayer(layer) {
-            return Boolean(layer && layer._isMapboxRouteLayer);
+        function isMapLibreRouteLayer(layer) {
+            return Boolean(layer && layer._isMapLibreRouteLayer);
         }
 
-        function safeMapboxId(value) {
+        function safeMapLibreId(value) {
             return String(value || 'route').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
         }
 
@@ -3219,7 +3183,7 @@
             if (!state.map) {
                 return { center: fallback, zoom: 8 };
             }
-            if (isMapboxMap(state.map)) {
+            if (isMapLibreMap(state.map)) {
                 const center = state.map.getCenter();
                 return {
                     center: [center.lat, center.lng],
@@ -3233,7 +3197,7 @@
             };
         }
 
-        function normalizeMapboxPadding(options) {
+        function normalizeMapLibrePadding(options) {
             const opts = options || {};
             if (opts.paddingTopLeft || opts.paddingBottomRight) {
                 const topLeft = opts.paddingTopLeft || [0, 0];
@@ -3251,18 +3215,20 @@
             return 30;
         }
 
-        function isFatalMapboxStyleError(error) {
+        function isFatalMapLibreStyleError(error) {
             const message = String((error && error.message) || error || '').toLowerCase();
             return message.indexOf('tileset does not exist') !== -1
                 || message.indexOf('style is not done loading') !== -1
                 || message.indexOf('not authorized') !== -1
                 || message.indexOf('forbidden') !== -1
-                || message.indexOf('404') !== -1;
+                || message.indexOf('404') !== -1
+                || message.includes('failed to fetch')
+                || message.includes('networkerror');
         }
 
-        function createMapboxFacade(glMap, config) {
+        function createMapLibreFacade(glMap, config) {
             const facade = {
-                _isMapboxGlFacade: true,
+                _isMapLibreGlFacade: true,
                 _stravaPolylines: [],
                 _overlayCounter: 0,
                 glMap: glMap,
@@ -3302,7 +3268,7 @@
                         [bounds.getWest(), bounds.getSouth()],
                         [bounds.getEast(), bounds.getNorth()]
                     ], {
-                        padding: normalizeMapboxPadding(options),
+                        padding: normalizeMapLibrePadding(options),
                         maxZoom: options && options.maxZoom ? options.maxZoom : 15,
                         duration: 500,
                         pitch: config.supports3d ? config.defaultPitch : 0,
@@ -3340,40 +3306,26 @@
 
         function initializeLeafletMap(config, center, zoom) {
             const map = StravaApp.initMap('map', center, zoom, {
-                theme: config && config.theme ? config.theme : 'light',
-                styleUrl: config ? config.styleUrl : '',
-                tileUrl: config ? config.tileUrl : '',
-                accessToken: config ? config.accessToken : ''
+                theme: config && config.theme ? config.theme : 'light'
             });
             if (!map.getPane(SPEED_PANE_NAME)) {
                 map.createPane(SPEED_PANE_NAME);
             }
             map.getPane(SPEED_PANE_NAME).style.zIndex = '625';
             map.getPane(SPEED_PANE_NAME).style.pointerEvents = 'none';
-            map.on('basemapfallback', function () {
-                const notice = window.L.control({ position: 'bottomright' });
-                notice.onAdd = function () {
-                    const element = window.L.DomUtil.create('div', 'leaflet-bar');
-                    element.style.cssText = 'background:#fff;color:#222;padding:8px 12px;max-width:240px;font-size:12px';
-                    element.setAttribute('role', 'status');
-                    element.textContent = 'Street map shown while the selected imagery is unavailable.';
-                    return element;
-                };
-                notice.addTo(map);
-            });
             map.on('zoomend', syncVisibleRouteStylesForZoom);
             map.on('moveend', refreshVisibleRouteCulling);
             return Promise.resolve(map);
         }
 
-        function initializeMapboxMap(config, center, zoom) {
-            if (!window.mapboxgl) {
-                return Promise.reject(new Error('Mapbox GL JS is not available.'));
+        function initializeMapLibreMap(config, center, zoom) {
+            if (!window.maplibregl) {
+                return Promise.reject(new Error('MapLibre GL JS is not available.'));
             }
-            window.mapboxgl.accessToken = config.accessToken;
+
             return new Promise(function (resolve, reject) {
                 let settled = false;
-                const glMap = new window.mapboxgl.Map({
+                const glMap = new window.maplibregl.Map({
                     container: 'map',
                     style: config.styleUrl,
                     center: latLngToLngLat(center),
@@ -3383,16 +3335,24 @@
                     antialias: true
                 });
 
+                const loadTimeout = setTimeout(function () {
+                    if (settled) return;
+                    settled = true;
+                    glMap.remove();
+                    reject(new Error('Map style loading timed out.'));
+                }, 15000);
+
                 function fail(error) {
                     const actualError = error && error.error ? error.error : error;
-                    console.warn('Mapbox GL style failed to load', {
+                    console.warn('MapLibre GL style failed to load', {
                         style: config.id,
                         message: actualError && actualError.message ? actualError.message : String(actualError || '')
                     });
-                    if (!settled && isFatalMapboxStyleError(actualError)) {
+                    if (!settled && isFatalMapLibreStyleError(actualError)) {
+                        clearTimeout(loadTimeout);
                         settled = true;
                         glMap.remove();
-                        reject(actualError instanceof Error ? actualError : new Error(String(actualError || 'Mapbox style failed.')));
+                        reject(actualError instanceof Error ? actualError : new Error(String(actualError || 'MapLibre style failed.')));
                     }
                 }
 
@@ -3401,28 +3361,30 @@
                         return;
                     }
                     settled = true;
-                    glMap.addControl(new window.mapboxgl.NavigationControl({ visualizePitch: true }), 'bottom-left');
+                    clearTimeout(loadTimeout);
+                    glMap.off('error', fail);
+                    glMap.addControl(new window.maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
                     glMap.on('zoomend', syncVisibleRouteStylesForZoom);
                     glMap.on('moveend', refreshVisibleRouteCulling);
                     glMap.on('error', function (event) {
                         const error = event && event.error ? event.error : event;
-                        console.warn('Mapbox GL runtime style error', {
+                        console.warn('MapLibre GL runtime style error', {
                             style: config.id,
                             message: error && error.message ? error.message : String(error || '')
                         });
-                        if (isFatalMapboxStyleError(error) && state.mapStyleId === config.id && !state.mapSwitching) {
-                            setMapStyle(DEFAULT_MAP_STYLE_ID, { force: true });
+                        if (isFatalMapLibreStyleError(error) && state.mapStyleId === config.id && !state.mapSwitching) {
+                            setMapStyle('standard', { force: true });
                         }
                     });
-                    resolve(createMapboxFacade(glMap, config));
+                    resolve(createMapLibreFacade(glMap, config));
                 });
                 glMap.on('error', fail);
             });
         }
 
         async function initializeMapForStyle(config, center, zoom) {
-            if (config.renderer === 'mapboxgl') {
-                return initializeMapboxMap(config, center, zoom);
+            if (config.renderer === 'maplibregl') {
+                return initializeMapLibreMap(config, center, zoom);
             }
             return initializeLeafletMap(config, center, zoom);
         }
@@ -3433,14 +3395,14 @@
                 state.mapStyleConfig = config;
                 return await initializeMapForStyle(config, center, zoom);
             } catch (error) {
-                if (config.id === DEFAULT_MAP_STYLE_ID) {
+                if (config.id === 'standard') {
                     throw error;
                 }
-                console.warn('Falling back to the default map style after Mapbox GL failed.', error);
-                state.mapStyleId = DEFAULT_MAP_STYLE_ID;
-                state.mapStyleConfig = getMapStyleConfig(DEFAULT_MAP_STYLE_ID);
+                console.warn('Falling back to the default map style after MapLibre GL failed.', error);
+                state.mapStyleId = 'standard';
+                state.mapStyleConfig = getMapStyleConfig('standard');
                 syncMapStyleMenuUi();
-                persistMapStyle(DEFAULT_MAP_STYLE_ID);
+                persistMapStyle('standard');
                 return initializeMapForStyle(state.mapStyleConfig, center, zoom);
             }
         }
@@ -3449,7 +3411,7 @@
             if (!state.map) {
                 return;
             }
-            if (isMapboxMap(state.map)) {
+            if (isMapLibreMap(state.map)) {
                 state.map.destroy();
             } else if (typeof state.map.remove === 'function') {
                 state.map.remove();
@@ -3577,10 +3539,10 @@
             return layer;
         }
 
-        function createMapboxRouteLayer(map, descriptor, latLngs) {
+        function createMapLibreRouteLayer(map, descriptor, latLngs) {
             const glMap = map.glMap;
             const activityKey = descriptor.meta.activityKey;
-            const token = safeMapboxId(activityKey);
+            const token = safeMapLibreId(activityKey);
             const sourceId = 'strava-route-source-' + token;
             const layerId = 'strava-route-layer-' + token;
             const hitLayerId = 'strava-route-hit-layer-' + token;
@@ -3590,7 +3552,7 @@
             const initialLatLngs = latLngs || descriptor.renderCoordinates || descriptor.coordinates;
 
             const layer = {
-                _isMapboxRouteLayer: true,
+                _isMapLibreRouteLayer: true,
                 _visible: true,
                 _stravaMeta: descriptor.meta,
                 _stravaDescriptor: descriptor,
@@ -3690,17 +3652,17 @@
                     return layer;
                 },
                 openTooltip: function () {
-                    if (!window.mapboxgl || !visible) {
+                    if (!window.maplibregl || !visible) {
                         return layer;
                     }
                     const tooltipPoint = layer._lastLngLat || latLngToLngLat(layer._latLngs[Math.max(Math.floor(layer._latLngs.length / 2), 0)] || descriptor.coordinates[0]);
                     if (tooltip) {
                         tooltip.remove();
                     }
-                    tooltip = new window.mapboxgl.Popup({
+                    tooltip = new window.maplibregl.Popup({
                         closeButton: false,
                         closeOnClick: false,
-                        className: 'strava-mapbox-tooltip',
+                        className: 'strava-maplibre-tooltip',
                         offset: 24,
                         anchor: 'bottom'
                     }).setLngLat(tooltipPoint).setHTML(descriptor.tooltipHtml).addTo(glMap);
@@ -3727,7 +3689,7 @@
                 },
                 destroy: function () {
                     layer.closeTooltip();
-                    if (layer._speedOverlayGroup && layer._speedOverlayGroup._isMapboxSpeedOverlayGroup && typeof layer._speedOverlayGroup.destroy === 'function') {
+                    if (layer._speedOverlayGroup && layer._speedOverlayGroup._isMapLibreSpeedOverlayGroup && typeof layer._speedOverlayGroup.destroy === 'function') {
                         layer._speedOverlayGroup.destroy();
                     }
                     if (glMap.getLayer(layerId)) {
@@ -3788,31 +3750,31 @@
                 }
                 glMap.getCanvas().style.cursor = 'pointer';
                 layer._lastLngLat = event.lngLat;
-                layer.emit('mouseover', { originalEvent: event.originalEvent, mapboxEvent: event });
+                layer.emit('mouseover', { originalEvent: event.originalEvent, maplibreEvent: event });
             });
             glMap.on('mousemove', hitLayerId, function (event) {
                 layer._lastLngLat = event.lngLat;
             });
             glMap.on('mouseleave', hitLayerId, function (event) {
                 glMap.getCanvas().style.cursor = '';
-                layer.emit('mouseout', { originalEvent: event.originalEvent, mapboxEvent: event });
+                layer.emit('mouseout', { originalEvent: event.originalEvent, maplibreEvent: event });
             });
             glMap.on('click', hitLayerId, function (event) {
                 if (layer._routeAnimationActive || layer._suppressRouteInteractions) {
                     return;
                 }
                 layer._lastLngLat = event.lngLat;
-                layer.emit('click', { originalEvent: event.originalEvent, mapboxEvent: event });
+                layer.emit('click', { originalEvent: event.originalEvent, maplibreEvent: event });
             });
 
             map._stravaPolylines.push(layer);
             return layer;
         }
 
-        function createMapboxSpeedOverlayGroup(layer, segments, speedSeries, overlayStyle) {
+        function createMapLibreSpeedOverlayGroup(layer, segments, speedSeries, overlayStyle) {
             const map = state.map;
             const glMap = map.glMap;
-            const token = safeMapboxId(layer._stravaMeta.activityKey + '-speed-' + map._overlayCounter);
+            const token = safeMapLibreId(layer._stravaMeta.activityKey + '-speed-' + map._overlayCounter);
             map._overlayCounter += 1;
             const sourceId = 'strava-speed-source-' + token;
             const baseLayerId = 'strava-speed-base-' + token;
@@ -3826,7 +3788,7 @@
                 }
             };
             const group = {
-                _isMapboxSpeedOverlayGroup: true,
+                _isMapLibreSpeedOverlayGroup: true,
                 _visible: false,
                 _sourceId: sourceId,
                 _baseLayerId: baseLayerId,
@@ -3920,8 +3882,8 @@
         }
 
         function createRouteLayer(descriptor, latLngs) {
-            if (isMapboxMap(state.map)) {
-                return createMapboxRouteLayer(state.map, descriptor, latLngs || descriptor.renderCoordinates || descriptor.coordinates);
+            if (isMapLibreMap(state.map)) {
+                return createMapLibreRouteLayer(state.map, descriptor, latLngs || descriptor.renderCoordinates || descriptor.coordinates);
             }
             const coordinates = latLngs || descriptor.renderCoordinates || descriptor.coordinates;
             const layer = StravaApp.createPolylineLayer(state.map, descriptor, coordinates);
@@ -5539,7 +5501,7 @@
             if (layer._speedOverlayGroup && state.map.hasLayer(layer._speedOverlayGroup)) {
                 state.map.removeLayer(layer._speedOverlayGroup);
             }
-            if (layer._speedOverlayGroup && layer._speedOverlayGroup._isMapboxSpeedOverlayGroup && typeof layer._speedOverlayGroup.destroy === 'function') {
+            if (layer._speedOverlayGroup && layer._speedOverlayGroup._isMapLibreSpeedOverlayGroup && typeof layer._speedOverlayGroup.destroy === 'function') {
                 layer._speedOverlayGroup.destroy();
             }
             layer._speedOverlayGroup = null;
@@ -5592,7 +5554,7 @@
             if (layer._speedOverlayGroup && state.map && state.map.hasLayer(layer._speedOverlayGroup)) {
                 state.map.removeLayer(layer._speedOverlayGroup);
             }
-            if (layer._speedOverlayGroup && layer._speedOverlayGroup._isMapboxSpeedOverlayGroup && typeof layer._speedOverlayGroup.destroy === 'function') {
+            if (layer._speedOverlayGroup && layer._speedOverlayGroup._isMapLibreSpeedOverlayGroup && typeof layer._speedOverlayGroup.destroy === 'function') {
                 layer._speedOverlayGroup.destroy();
             }
             layer._speedOverlayGroup = null;
@@ -5610,8 +5572,8 @@
                 return null;
             }
             const overlayStyle = getSpeedDisplayStyles(layer);
-            if (isMapboxRouteLayer(layer)) {
-                const group = createMapboxSpeedOverlayGroup(layer, segments, renderSeries, overlayStyle);
+            if (isMapLibreRouteLayer(layer)) {
+                const group = createMapLibreSpeedOverlayGroup(layer, segments, renderSeries, overlayStyle);
                 group._pathLatLngs = Array.isArray(renderSeries.stream.latlng) ? renderSeries.stream.latlng.slice() : [];
                 group._speedSeries = renderSeries;
                 group._speedSegments = segments;
@@ -6052,11 +6014,11 @@
             }));
         }
 
-        function createMapboxSpeedAnimationScene(map, descriptor, speedSeries, styles, options) {
+        function createMapLibreSpeedAnimationScene(map, descriptor, speedSeries, styles, options) {
             const opts = options || {};
             const renderSeries = createAnimationMetricSeries(speedSeries, opts);
             const glMap = map.glMap;
-            const token = safeMapboxId(descriptor.meta.activityKey + '-animation-' + Date.now());
+            const token = safeMapLibreId(descriptor.meta.activityKey + '-animation-' + Date.now());
             const baseSourceId = 'strava-animation-base-source-' + token;
             const speedSourceId = 'strava-animation-speed-source-' + token;
             const baseLayerId = 'strava-animation-base-layer-' + token;
@@ -6170,8 +6132,8 @@
 
         function createSpeedAnimationScene(map, descriptor, speedSeries, styles, options) {
             const opts = options || {};
-            if (isMapboxMap(map)) {
-                return createMapboxSpeedAnimationScene(map, descriptor, speedSeries, styles, opts);
+            if (isMapLibreMap(map)) {
+                return createMapLibreSpeedAnimationScene(map, descriptor, speedSeries, styles, opts);
             }
             const renderSeries = createAnimationMetricSeries(speedSeries, opts);
             const pathPoints = Array.isArray(renderSeries && renderSeries.stream && renderSeries.stream.latlng) && renderSeries.stream.latlng.length
@@ -6952,7 +6914,7 @@
             };
         }
 
-        function createMapboxPlaybackScene(points, times, notes, playbackStyle) {
+        function createMapLibrePlaybackScene(points, times, notes, playbackStyle) {
             const glMap = state.map.glMap;
             const routeStyle = playbackStyle || {};
             const routeColor = routeStyle.color || '#fde725';
@@ -6962,7 +6924,7 @@
             const routeOpacity = Math.max(0, Math.min(1, Number.isFinite(Number(routeStyle.opacity)) ? Number(routeStyle.opacity) : 0.96));
             const renderTimeline = createPlaybackRenderTimeline(points, times);
             const renderPoints = renderTimeline.points || [];
-            const token = safeMapboxId('collection-playback-' + Date.now());
+            const token = safeMapLibreId('collection-playback-' + Date.now());
             const baseSourceId = 'collection-playback-base-source-' + token;
             const partialSourceId = 'collection-playback-partial-source-' + token;
             const notesSourceId = 'collection-playback-notes-source-' + token;
@@ -7050,13 +7012,13 @@
                     notePopup.remove();
                     notePopup = null;
                 }
-                if (!note || !window.mapboxgl || !Array.isArray(note.latlng)) {
+                if (!note || !window.maplibregl || !Array.isArray(note.latlng)) {
                     return;
                 }
-                notePopup = new window.mapboxgl.Popup({
+                notePopup = new window.maplibregl.Popup({
                     closeButton: false,
                     closeOnClick: false,
-                    className: 'strava-mapbox-tooltip',
+                    className: 'strava-maplibre-tooltip',
                     offset: 24,
                     anchor: 'bottom'
                 }).setLngLat(latLngToLngLat(note.latlng)).setHTML(renderNoteTooltipHtml(note)).addTo(glMap);
@@ -7131,8 +7093,8 @@
         }
 
         function createCollectionPlaybackScene(points, times, notes, playbackStyle) {
-            if (isMapboxMap(state.map)) {
-                return createMapboxPlaybackScene(points, times, notes, playbackStyle);
+            if (isMapLibreMap(state.map)) {
+                return createMapLibrePlaybackScene(points, times, notes, playbackStyle);
             }
             return createLeafletPlaybackScene(points, times, notes, playbackStyle);
         }
