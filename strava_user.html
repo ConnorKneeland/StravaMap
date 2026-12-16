@@ -374,7 +374,11 @@
             flex-direction:column;
             align-items:stretch;
         }
+        .map-dimension{ display:flex; align-items:center; justify-content:space-between; font-size:14px; }
+        .map-dimension:has(input:disabled){ opacity:0.5; }
+        .map-dimension input:focus-visible + .toggle-track{ outline:2px solid white; }
         .map-style-options{
+            grid-template-columns:repeat(2,minmax(0,1fr));
             display:grid;
             gap:6px;
             min-width:112px;
@@ -392,6 +396,7 @@
             text-align:left;
             cursor:pointer;
         }
+        .map-style-option:last-child{ grid-column:1 / -1; }
         .map-style-option:hover{
             border-color:var(--border-strong);
             background:var(--panel-strong);
@@ -470,7 +475,9 @@
         .filter-menu.nav-action-menu{
             left:auto;
             right:0;
-            width:260px;
+            width:296px;
+            max-height:calc(100dvh - 100px);
+            overflow-y:auto;
             min-width:260px;
             max-width:min(300px, calc(100vw - 24px));
             transform-origin:top right;
@@ -2145,9 +2152,16 @@
                             <div class="menu-toggle-subtitle">
                                 <span class="mode-status">
                                     <span id="map-style-icon" class="mode-icon" aria-hidden="true"></span>
-                                    <span id="map-style-label">Dark 3D</span>
+                                    <span id="map-style-label">Dark</span>
                                 </span>
                             </div>
+                        </div>
+                        <div class="map-dimension">
+                            <label for="map-3d-toggle">3D view</label>
+                            <label class="toggle-switch" for="map-3d-toggle">
+                                <input id="map-3d-toggle" type="checkbox" role="switch" aria-label="3D view">
+                                <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                            </label>
                         </div>
                         <div id="map-style-options" class="map-style-options" aria-label="Choose map style"></div>
                     </div>
@@ -2264,6 +2278,7 @@
     <script src="js/strava_activity_types.js"></script>
     <script src="js/activity_kpis.js"></script>
     <script src="js/strava_shared.js"></script>
+    <script src="js/maps/route_batches.js"></script>
     <script src="js/strava_animated.js"></script>
     <script>
         const params = new URLSearchParams(window.location.search);
@@ -2322,14 +2337,13 @@
             : 'strava_map_style';
         const DEFAULT_MAP_STYLE_ID = 'dark';
         const MAP_STYLE_CONFIGS = {
-            light: { id: 'light', label: 'Light', theme: 'light', renderer: 'maplibregl',
-                styleUrl: 'js/maps/light.json', supports3d: false, defaultPitch: 0, defaultBearing: 0 },
-            dark: { id: 'dark', label: 'Dark 3D', theme: 'dark', renderer: 'maplibregl',
-                styleUrl: 'js/maps/dark.json', supports3d: true, defaultPitch: 55, defaultBearing: -15 },
-            standard: { id: 'standard', label: 'OpenStreetMap Standard', theme: 'light', renderer: 'leaflet',
-                supports3d: false, defaultPitch: 0, defaultBearing: 0 }
+            dark: { id: 'dark', label: 'Dark', theme: 'dark', renderer: 'maplibregl', styleUrl: 'js/maps/dark.json' },
+            light: { id: 'light', label: 'Light', theme: 'light', renderer: 'maplibregl', styleUrl: 'js/maps/light.json' },
+            topo: { id: 'topo', label: 'Topographic', renderer: 'maplibregl', styleUrl: 'js/maps/topo.json' },
+            satellite: { id: 'satellite', label: 'Satellite', renderer: 'maplibregl', styleUrl: 'js/maps/satellite.json' },
+            standard: { id: 'standard', label: 'OpenStreetMap Standard', theme: 'light', renderer: 'leaflet' }
         };
-        const MAP_STYLE_ORDER = ['light', 'dark', 'standard'];
+        const MAP_STYLE_ORDER = ['dark', 'light', 'topo', 'satellite', 'standard'];
         const SPEED_SMOOTHING_RADIUS = 3;
         const SPEED_SEGMENT_SUBDIVISIONS = 3;
         const CLOSE_ZOOM_LINE_WEIGHT_BOOST = {
@@ -2412,6 +2426,7 @@
         const stravaExportImportButton = document.getElementById('strava-export-import-button');
         const stravaExportImportInput = document.getElementById('strava-export-import-input');
         const stravaExportImportStatus = document.getElementById('strava-export-import-status');
+        const map3dToggle = document.getElementById('map-3d-toggle');
         const mapStyleOptions = document.getElementById('map-style-options');
         const mapStyleIcon = document.getElementById('map-style-icon');
         const mapStyleLabel = document.getElementById('map-style-label');
@@ -2934,6 +2949,8 @@
             mapStyleId: DEFAULT_MAP_STYLE_ID,
             mapStyleConfig: MAP_STYLE_CONFIGS[DEFAULT_MAP_STYLE_ID],
             mapSwitching: false,
+            pendingMapStyle: null,
+            view3d: false,
             speedPaletteEnabled: true,
             streamColorMetric: 'speed',
             detailsChartMetricsByKey: new Map(),
@@ -3038,7 +3055,7 @@
             if (config && config.id === 'satellite') {
                 return "<svg viewBox='0 0 24 24' aria-hidden='true'><path d='M4 5.5 9 3l6 2.5L20 3v15.5L15 21l-6-2.5L4 21V5.5Zm6-.3v11.5l4 1.7V6.9l-4-1.7ZM6 6.7v11.1l2-1V5.7l-2 1Zm10 .6v11.1l2-1V6.3l-2 1Z'></path></svg>";
             }
-            if (config && config.supports3d) {
+            if (config && config.id === 'topo') {
                 return "<svg viewBox='0 0 24 24' aria-hidden='true'><path d='M12 2 3 7v10l9 5 9-5V7l-9-5Zm0 2.3 5.9 3.3L12 10.8 6.1 7.6 12 4.3ZM5 9.3l6 3.3v6.7l-6-3.3V9.3Zm8 10v-6.7l6-3.3V16l-6 3.3Z'></path></svg>";
             }
             if (config && config.theme === 'dark') {
@@ -3061,6 +3078,8 @@
 
         function syncMapStyleMenuUi() {
             const config = getMapStyleConfig(state.mapStyleId);
+            map3dToggle.disabled = config.renderer !== 'maplibregl' || state.mapSwitching;
+            map3dToggle.checked = config.renderer === 'maplibregl' && state.view3d;
             mapStyleLabel.textContent = config.label;
             mapStyleIcon.innerHTML = getMapStyleIconMarkup(config);
             mapStyleOptions.innerHTML = '';
@@ -3070,6 +3089,8 @@
                 button.type = 'button';
                 button.className = 'map-style-option' + (styleConfig.id === config.id ? ' is-active' : '');
                 button.textContent = styleConfig.label;
+                button.disabled = state.mapSwitching;
+                button.setAttribute('aria-pressed', String(styleConfig.id === config.id));
                 button.addEventListener('click', function (event) {
                     event.stopPropagation();
                     setMapStyle(styleConfig.id);
@@ -3087,6 +3108,11 @@
         }
 
         async function setMapStyle(styleId, options) {
+            if (state.introAnimationActive && !options?.automaticFallback) {
+                state.pendingMapStyle = styleId;
+                state.introSkipRequested = true;
+                return;
+            }
             const nextConfig = getMapStyleConfig(getSelectableMapStyleId(styleId));
             if (state.mapStyleId === nextConfig.id && !(options && options.force)) {
                 syncMapStyleMenuUi();
@@ -3100,7 +3126,7 @@
                 return;
             }
             if (state.map) {
-                await switchActiveMapStyle(nextConfig.id);
+                await switchActiveMapStyle();
             }
         }
 
@@ -3220,12 +3246,13 @@
             let tileFailures = 0;
             return {
                 onData(event) {
-                    if (event.tile && event.sourceId === 'versatiles-shortbread' && event.tile.state === 'loaded') {
+                    if (event.tile && ['versatiles-shortbread', 'imagery'].includes(event.sourceId) && event.tile.state === 'loaded') {
                         tileFailures = 0;
                     }
                 },
                 shouldFallback(event) {
                     const error = event.error || event;
+                    if (event.sourceId === 'elevation' || event.sourceId === 'ortho') return false;
                     if (event.tile || /\.mvt(?:$|[?\s])/i.test(error.url || error.message || '')) {
                         return ++tileFailures >= 3;
                     }
@@ -3248,6 +3275,7 @@
         function createMapLibreFacade(glMap, config) {
             const facade = {
                 _isMapLibreGlFacade: true,
+                routes: window.createRouteBatches(glMap, lineFeatureFromLatLngs),
                 _stravaPolylines: [],
                 _overlayCounter: 0,
                 glMap: glMap,
@@ -3273,8 +3301,8 @@
                     glMap.flyTo({
                         center: latLngToLngLat(center),
                         zoom: typeof zoom === 'number' ? zoom : glMap.getZoom(),
-                        pitch: config.supports3d ? config.defaultPitch : 0,
-                        bearing: config.supports3d ? config.defaultBearing : 0,
+                        pitch: state.view3d ? 50 : 0,
+                        bearing: 0,
                         duration: typeof opts.duration === 'number' ? opts.duration * 1000 : 900,
                         essential: true
                     });
@@ -3290,8 +3318,8 @@
                         padding: normalizeMapLibrePadding(options),
                         maxZoom: options && options.maxZoom ? options.maxZoom : 15,
                         duration: 500,
-                        pitch: config.supports3d ? config.defaultPitch : 0,
-                        bearing: config.supports3d ? config.defaultBearing : 0
+                        pitch: state.view3d ? 50 : 0,
+                        bearing: 0
                     });
                 },
                 hasLayer: function (layer) {
@@ -3312,6 +3340,7 @@
                     return null;
                 },
                 destroy: function () {
+                    facade.routes.destroy();
                     (facade._stravaPolylines || []).forEach(function (layer) {
                         if (layer && typeof layer.destroy === 'function') {
                             layer.destroy();
@@ -3337,6 +3366,33 @@
             return Promise.resolve(map);
         }
 
+        function applyMapDimension(glMap, enabled) {
+            glMap.stop();
+            const center = glMap.getCenter();
+            glMap.setMaxPitch(enabled ? 65 : 0);
+            if (enabled && !glMap.getSource('elevation')) {
+                glMap.addSource('elevation', {
+                    type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 13,
+                    tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+                    attribution: '<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain © Mapzen &amp; contributors</a>'
+                });
+            }
+            if (enabled || glMap.getTerrain()) {
+                glMap.setTerrain(enabled ? { source: 'elevation', exaggeration: 1.25 } : null);
+            }
+            if (!enabled && glMap.getSource('elevation')) glMap.removeSource('elevation');
+            if (glMap.getLayer('buildings-3d')) {
+                glMap.setLayoutProperty('buildings-3d', 'visibility', enabled ? 'visible' : 'none');
+            }
+            // Do not interpolate from sea level while the first DEM tile is loading.
+            glMap.jumpTo({ center, pitch: enabled ? 50 : 0, bearing: 0 });
+        }
+
+        map3dToggle.addEventListener('change', function () {
+            state.view3d = map3dToggle.checked;
+            if (isMapLibreMap(state.map)) applyMapDimension(state.map.glMap, state.view3d);
+        });
+
         function initializeMapLibreMap(config, center, zoom) {
             if (!window.maplibregl) {
                 return Promise.reject(new Error('MapLibre GL JS is not available.'));
@@ -3349,9 +3405,12 @@
                     style: config.styleUrl,
                     center: latLngToLngLat(center),
                     zoom: typeof zoom === 'number' ? zoom : 8,
-                    pitch: config.supports3d ? config.defaultPitch : 0,
-                    bearing: config.supports3d ? config.defaultBearing : 0,
-                    antialias: true
+                    pitch: state.view3d ? 50 : 0,
+                    bearing: 0,
+                    maxPitch: state.view3d ? 65 : 0,
+                    pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+                    fadeDuration: 0,
+                    attributionControl: { compact: false }
                 });
 
                 const loadTimeout = setTimeout(function () {
@@ -3385,9 +3444,10 @@
                     settled = true;
                     clearTimeout(loadTimeout);
                     glMap.off('error', fail);
+                    if (state.view3d) applyMapDimension(glMap, true);
                     glMap.addControl(new window.maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
                     glMap.on('zoomend', syncVisibleRouteStylesForZoom);
-                    glMap.on('moveend', refreshVisibleRouteCulling);
+                    // MapLibre clips tiled GeoJSON to the viewport in its workers.
                     glMap.on('error', function (event) {
                         const error = event && event.error ? event.error : event;
                         console.warn('MapLibre GL runtime style error', {
@@ -3440,11 +3500,12 @@
             state.map = null;
         }
 
-        async function switchActiveMapStyle(styleId) {
+        async function switchActiveMapStyle() {
             if (state.mapSwitching) {
                 return;
             }
             state.mapSwitching = true;
+            syncMapStyleMenuUi();
             const view = getCurrentMapView([userConfig.lat, userConfig.lng]);
             closeCollectionPlayback();
             closeDetailsPanel();
@@ -3474,6 +3535,7 @@
                 refreshFilterSummary();
             } finally {
                 state.mapSwitching = false;
+                syncMapStyleMenuUi();
             }
         }
 
@@ -3562,12 +3624,6 @@
 
         function createMapLibreRouteLayer(map, descriptor, latLngs) {
             const glMap = map.glMap;
-            const activityKey = descriptor.meta.activityKey;
-            const token = safeMapLibreId(activityKey);
-            const sourceId = 'strava-route-source-' + token;
-            const layerId = 'strava-route-layer-' + token;
-            const hitLayerId = 'strava-route-hit-layer-' + token;
-            let visible = true;
             let tooltip = null;
             const handlers = {};
             const initialLatLngs = latLngs || descriptor.renderCoordinates || descriptor.coordinates;
@@ -3580,9 +3636,6 @@
                 _detailHandlersBound: false,
                 _hoverActive: false,
                 _speedHoverActive: false,
-                _sourceId: sourceId,
-                _layerId: layerId,
-                _hitLayerId: hitLayerId,
                 _latLngs: initialLatLngs.slice(),
                 _routeDisplayCache: createRouteDisplayCache(initialLatLngs, descriptor.style),
                 _lastLngLat: null,
@@ -3597,68 +3650,36 @@
                     });
                 },
                 addTo: function () {
-                    visible = true;
                     layer._visible = true;
-                    if (glMap.getLayer(layerId)) {
-                        glMap.setLayoutProperty(layerId, 'visibility', 'visible');
-                    }
-                    if (glMap.getLayer(hitLayerId)) {
-                        glMap.setLayoutProperty(hitLayerId, 'visibility', 'visible');
-                    }
+                    map.routes.updatePaint(layer._batch);
                     return layer;
                 },
                 removeFromMap: function () {
-                    visible = false;
                     layer._visible = false;
-                    if (glMap.getLayer(layerId)) {
-                        glMap.setLayoutProperty(layerId, 'visibility', 'none');
-                    }
-                    if (glMap.getLayer(hitLayerId)) {
-                        glMap.setLayoutProperty(hitLayerId, 'visibility', 'none');
-                    }
-                    if (tooltip) {
-                        tooltip.remove();
-                        tooltip = null;
-                    }
-                    return layer;
+                    map.routes.updatePaint(layer._batch);
+                    return layer.closeTooltip();
                 },
-                setLatLngs: function (nextLatLngs) {
-                    const nextKey = getLatLngsCacheKey(nextLatLngs || []);
-                    if (layer._routeDisplayCache.latLngsKey === nextKey) {
-                        return layer;
-                    }
-                    layer._routeDisplayCache.latLngsKey = nextKey;
-                    layer._latLngs = (nextLatLngs || []).slice();
-                    const source = glMap.getSource(sourceId);
-                    if (source) {
-                        source.setData(lineFeatureFromLatLngs(layer._latLngs));
+                setLatLngs: function (points) {
+                    const key = getLatLngsCacheKey(points || []);
+                    if (layer._routeDisplayCache.latLngsKey !== key) {
+                        layer._routeDisplayCache.latLngsKey = key;
+                        layer._latLngs = (points || []).slice();
+                        map.routes.geometry(layer._batch);
                     }
                     return layer;
                 },
                 setStyle: function (style) {
-                    const nextStyle = style || {};
-                    if (glMap.getLayer(layerId)) {
-                        const paint = layer._routeDisplayCache.paint;
-                        if (nextStyle.color !== undefined && paint.color !== nextStyle.color) {
-                            paint.color = nextStyle.color;
-                            glMap.setPaintProperty(layerId, 'line-color', nextStyle.color);
-                        }
-                        if (nextStyle.weight !== undefined) {
-                            const weight = Number(nextStyle.weight);
-                            if (paint.weight !== weight) {
-                                paint.weight = weight;
-                                glMap.setPaintProperty(layerId, 'line-width', weight);
-                            }
-                        }
-                        if (nextStyle.opacity !== undefined) {
-                            const opacity = Number(nextStyle.opacity);
-                            const normalizedOpacity = Number.isFinite(opacity) ? Math.max(0, Math.min(1, opacity)) : 1;
-                            if (paint.opacity !== normalizedOpacity) {
-                                paint.opacity = normalizedOpacity;
-                                glMap.setPaintProperty(layerId, 'line-opacity', normalizedOpacity);
-                            }
+                    const paint = layer._routeDisplayCache.paint;
+                    let changed = false;
+                    for (const key of ['color', 'weight', 'opacity']) {
+                        if (style[key] == null) continue;
+                        const value = key === 'color' ? style[key] : Number(style[key]);
+                        if (paint[key] !== value) {
+                            paint[key] = value;
+                            changed = true;
                         }
                     }
+                    if (changed) map.routes.updatePaint(layer._batch);
                     return layer;
                 },
                 bindTooltip: function (html) {
@@ -3673,7 +3694,7 @@
                     return layer;
                 },
                 openTooltip: function () {
-                    if (!window.maplibregl || !visible) {
+                    if (!window.maplibregl || !layer._visible) {
                         return layer;
                     }
                     const tooltipPoint = layer._lastLngLat || latLngToLngLat(layer._latLngs[Math.max(Math.floor(layer._latLngs.length / 2), 0)] || descriptor.coordinates[0]);
@@ -3697,12 +3718,7 @@
                     return layer;
                 },
                 bringToFront: function () {
-                    if (glMap.getLayer(layerId)) {
-                        glMap.moveLayer(layerId);
-                    }
-                    if (glMap.getLayer(hitLayerId)) {
-                        glMap.moveLayer(hitLayerId);
-                    }
+                    map.routes.bringToFront(layer._batch);
                     return layer;
                 },
                 getBounds: function () {
@@ -3713,81 +3729,14 @@
                     if (layer._speedOverlayGroup && layer._speedOverlayGroup._isMapLibreSpeedOverlayGroup && typeof layer._speedOverlayGroup.destroy === 'function') {
                         layer._speedOverlayGroup.destroy();
                     }
-                    if (glMap.getLayer(layerId)) {
-                        glMap.removeLayer(layerId);
-                    }
-                    if (glMap.getLayer(hitLayerId)) {
-                        glMap.removeLayer(hitLayerId);
-                    }
-                    if (glMap.getSource(sourceId)) {
-                        glMap.removeSource(sourceId);
-                    }
                 }
             };
 
-            glMap.addSource(sourceId, {
-                type: 'geojson',
-                data: lineFeatureFromLatLngs(initialLatLngs)
-            });
-            glMap.addLayer({
-                id: layerId,
-                type: 'line',
-                source: sourceId,
-                layout: {
-                    'line-cap': 'round',
-                    'line-join': 'round',
-                    visibility: 'visible'
-                },
-                paint: {
-                    'line-color': descriptor.style.color,
-                    'line-width': descriptor.style.weight,
-                    'line-opacity': descriptor.style.opacity
-                }
-            });
-            glMap.addLayer({
-                id: hitLayerId,
-                type: 'line',
-                source: sourceId,
-                layout: {
-                    'line-cap': 'round',
-                    'line-join': 'round',
-                    visibility: 'visible'
-                },
-                paint: {
-                    'line-color': '#000000',
-                    'line-width': Math.max(Number(descriptor.style.weight || 0) + 14, window.innerWidth <= 900 ? 24 : 18),
-                    'line-opacity': 0
-                }
-            });
             layer._routeDisplayCache.paint = {
                 color: descriptor.style.color,
                 weight: Number(descriptor.style.weight),
                 opacity: Number(descriptor.style.opacity)
             };
-            glMap.on('mouseenter', hitLayerId, function (event) {
-                if (layer._routeAnimationActive || layer._suppressRouteInteractions) {
-                    glMap.getCanvas().style.cursor = '';
-                    return;
-                }
-                glMap.getCanvas().style.cursor = 'pointer';
-                layer._lastLngLat = event.lngLat;
-                layer.emit('mouseover', { originalEvent: event.originalEvent, maplibreEvent: event });
-            });
-            glMap.on('mousemove', hitLayerId, function (event) {
-                layer._lastLngLat = event.lngLat;
-            });
-            glMap.on('mouseleave', hitLayerId, function (event) {
-                glMap.getCanvas().style.cursor = '';
-                layer.emit('mouseout', { originalEvent: event.originalEvent, maplibreEvent: event });
-            });
-            glMap.on('click', hitLayerId, function (event) {
-                if (layer._routeAnimationActive || layer._suppressRouteInteractions) {
-                    return;
-                }
-                layer._lastLngLat = event.lngLat;
-                layer.emit('click', { originalEvent: event.originalEvent, maplibreEvent: event });
-            });
-
             map._stravaPolylines.push(layer);
             return layer;
         }
@@ -3904,7 +3853,10 @@
 
         function createRouteLayer(descriptor, latLngs) {
             if (isMapLibreMap(state.map)) {
-                return createMapLibreRouteLayer(state.map, descriptor, latLngs || descriptor.renderCoordinates || descriptor.coordinates);
+                // Animated geometry stays independent of the static history.
+                const route = createMapLibreRouteLayer(state.map, descriptor, latLngs);
+                state.map.routes.add([route]);
+                return route;
             }
             const coordinates = latLngs || descriptor.renderCoordinates || descriptor.coordinates;
             const layer = StravaApp.createPolylineLayer(state.map, descriptor, coordinates);
@@ -3912,6 +3864,11 @@
         }
 
         function renderRouteDescriptors(descriptors) {
+            if (isMapLibreMap(state.map)) {
+                const layers = (descriptors || []).map(descriptor => createMapLibreRouteLayer(state.map, descriptor));
+                state.map.routes.add(layers);
+                return layers;
+            }
             return (descriptors || []).map(function (descriptor) {
                 return createRouteLayer(descriptor, descriptor.renderCoordinates || descriptor.coordinates);
             });
@@ -5251,7 +5208,7 @@
         function syncVisibleRouteStylesForZoom(options) {
             const bucket = getCloseZoomStyleBucket();
             if (!(options && options.force) && state.routeZoomStyleBucket === bucket) {
-                refreshVisibleRouteCulling();
+                if (!isMapLibreMap(state.map)) refreshVisibleRouteCulling();
                 return;
             }
             state.routeZoomStyleBucket = bucket;
@@ -9087,6 +9044,7 @@
             return {
                 enabled: Boolean(
                     bounds
+                    && !isMapLibreMap(state.map)
                     && layers.length >= ROUTE_CULLING_CONFIG.minRouteCount
                     && !shouldSuspendRouteCulling()
                 ),
@@ -10489,7 +10447,11 @@
             }
             state.backgroundRenderScheduled = true;
             window.requestAnimationFrame(function renderNextBackgroundBatch() {
-                const nextBatch = state.backgroundRenderQueue.splice(0, 5);
+                if (state.mapSwitching || !state.map) {
+                    window.requestAnimationFrame(renderNextBackgroundBatch);
+                    return;
+                }
+                const nextBatch = state.backgroundRenderQueue.splice(0, isMapLibreMap(state.map) ? 96 : 5);
                 renderDescriptorBatch(nextBatch);
                 if (state.backgroundRenderQueue.length) {
                     window.requestAnimationFrame(renderNextBackgroundBatch);
@@ -10843,6 +10805,12 @@
                 if (!sharedCollection && state.introRemainingDescriptors.length) {
                     setIntroAnimationControl('showAll');
                 }
+            }
+
+            if (state.pendingMapStyle) {
+                const requestedStyle = state.pendingMapStyle;
+                state.pendingMapStyle = null;
+                await setMapStyle(requestedStyle);
             }
 
             if (sharedCollection) {
